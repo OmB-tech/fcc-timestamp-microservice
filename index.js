@@ -1,32 +1,67 @@
-// index.js
-// where your node app starts
+// server.js
+require("dotenv").config();
+const express = require("express");
+const cors = require("cors");
 
-// init project
-var express = require('express');
-var app = express();
+const app = express();
 
-// enable CORS (https://en.wikipedia.org/wiki/Cross-origin_resource_sharing)
-// so that your API is remotely testable by FCC 
-var cors = require('cors');
-app.use(cors({optionsSuccessStatus: 200}));  // some legacy browsers choke on 204
+// enable CORS so FCC test harness can access your api
+app.use(cors({ optionsSuccessStatus: 200 }));
 
-// http://expressjs.com/en/starter/static-files.html
-app.use(express.static('public'));
+// serve static files (if any) from /public — optional
+app.use(express.static("public"));
 
-// http://expressjs.com/en/starter/basic-routing.html
-app.get("/", function (req, res) {
-  res.sendFile(__dirname + '/views/index.html');
+// root: a tiny landing page or instructions
+app.get("/", (req, res) => {
+  res.send(
+    `<h1>Timestamp Microservice</h1>
+     <p>Usage: <code>/api/:date?</code></p>
+     <p>Examples:</p>
+     <ul>
+       <li><a href="/api/2015-12-25">/api/2015-12-25</a></li>
+       <li><a href="/api/1451001600000">/api/1451001600000</a></li>
+       <li><a href="/api">/api (current time)</a></li>
+     </ul>`
+  );
 });
 
+// API: timestamp endpoint
+app.get("/api/:date?", (req, res) => {
+  const { date } = req.params;
 
-// your first API endpoint... 
-app.get("/api/hello", function (req, res) {
-  res.json({greeting: 'hello API'});
+  let d;
+
+  if (!date) {
+    // no date provided — use current time
+    d = new Date();
+  } else if (/^\d+$/.test(date)) {
+    // the date is all digits: could be seconds (10 digits) or ms (13 digits)
+    // Accept both:
+    if (date.length === 13) {
+      d = new Date(Number(date)); // milliseconds
+    } else if (date.length === 10) {
+      d = new Date(Number(date) * 1000); // seconds -> convert to ms
+    } else {
+      // fallback: treat as milliseconds
+      d = new Date(Number(date));
+    }
+  } else {
+    // try parsing ISO or other date string
+    d = new Date(date);
+  }
+
+  if (d.toString() === "Invalid Date") {
+    return res.json({ error: "Invalid Date" });
+  }
+
+  return res.json({
+    unix: d.getTime(),
+    utc: d.toUTCString(),
+  });
 });
 
-
-
-// Listen on port set in environment variable or default to 3000
-var listener = app.listen(process.env.PORT || 3000, function () {
-  console.log('Your app is listening on port ' + listener.address().port);
+// start server
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`Timestamp Microservice listening on port ${PORT}`);
 });
